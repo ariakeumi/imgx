@@ -300,6 +300,29 @@ final class AppStore {
 
   // MARK: - Task mutations
 
+  func applyOutputFormatToAllTasks(_ format: ImageFormat?) {
+    for task in tasks {
+      let outputFormat = format ?? task.inputFormat
+      let clearsLossless = !outputFormat.supportsLossless && task.options.lossless == true
+      guard task.outputFormat != outputFormat || clearsLossless else { continue }
+      task.outputFormat = outputFormat
+      if clearsLossless { task.options.lossless = nil }
+      task.result = .idle
+    }
+    scheduleProcessing()
+  }
+
+  func applyQualityToAllTasks(_ quality: UInt8) {
+    guard quality <= 100 else { return }
+    for task in tasks {
+      guard task.options.quality != quality || task.options.lossless == true else { continue }
+      task.options.quality = quality
+      if task.options.lossless == true { task.options.lossless = nil }
+      task.result = .idle
+    }
+    scheduleProcessing()
+  }
+
   var canScaleAllTasks: Bool {
     !tasks.isEmpty && tasks.allSatisfy { $0.inputResolution != nil }
   }

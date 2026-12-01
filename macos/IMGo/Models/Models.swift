@@ -215,10 +215,6 @@ struct GlobalDefaultOptions: Codable, Equatable, Identifiable {
   enum CodingKeys: String, CodingKey {
     case inputFormats, outputFormat, options
   }
-
-  static func == (lhs: GlobalDefaultOptions, rhs: GlobalDefaultOptions) -> Bool {
-    lhs.id == rhs.id
-  }
 }
 
 struct AppOptions: Equatable {

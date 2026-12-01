@@ -53,8 +53,44 @@ struct ContentView: View {
 
 private struct HeaderView: View {
   @Environment(AppStore.self) private var store
+  @State private var showsCustomQuality = false
+
+  private let qualityPresets: [UInt8] = [100, 90, 80, 70, 60, 50, 30]
 
   var body: some View {
+    ViewThatFits(in: .horizontal) {
+      HStack(spacing: 12) {
+        importButtons
+        batchControls
+        Spacer(minLength: 0)
+        progressSummary
+        Spacer(minLength: 0)
+        saveControls
+      }
+
+      VStack(alignment: .leading, spacing: 8) {
+        HStack(spacing: 12) {
+          importButtons
+          Spacer(minLength: 0)
+          saveControls
+        }
+        if store.hasTasks {
+          HStack(spacing: 12) {
+            batchControls
+            Spacer(minLength: 0)
+            progressSummary
+          }
+        }
+      }
+    }
+    .padding(.horizontal, 16)
+    .padding(.vertical, 10)
+    .sheet(isPresented: $showsCustomQuality) {
+      BatchQualityEditor(initialQuality: min(store.tasks.first?.options.quality ?? 70, 100))
+    }
+  }
+
+  private var importButtons: some View {
     HStack(spacing: 12) {
       Button(I18n.t("choose_images")) {
         if let urls = ImportService.pickFiles() {
@@ -67,17 +103,43 @@ private struct HeaderView: View {
           store.addFolder(folder)
         }
       }
+    }
+  }
 
-      if !store.tasks.isEmpty {
+  @ViewBuilder
+  private var batchControls: some View {
+    if !store.tasks.isEmpty {
+      HStack(spacing: 12) {
+        Menu(I18n.t("conversion_format")) {
+          Button(I18n.t("original_format")) {
+            store.applyOutputFormatToAllTasks(nil)
+          }
+          Divider()
+          ForEach(ImageFormat.popular) { format in
+            Button(format.displayName) {
+              store.applyOutputFormatToAllTasks(format)
+            }
+          }
+        }
+        Menu(I18n.t("conversion_quality")) {
+          ForEach(qualityPresets, id: \.self) { quality in
+            Button("\(quality)%") {
+              store.applyQualityToAllTasks(quality)
+            }
+          }
+          Divider()
+          Button(I18n.t("custom_quality")) {
+            showsCustomQuality = true
+          }
+        }
+        .menuOrder(.fixed)
         BatchResizeButton()
       }
+    }
+  }
 
-      Spacer()
-
-      progressSummary
-
-      Spacer()
-
+  private var saveControls: some View {
+    HStack(spacing: 12) {
       if !store.tasks.isEmpty {
         Menu {
           Button(I18n.t("save_new_file")) {
@@ -108,8 +170,6 @@ private struct HeaderView: View {
       .buttonStyle(.borderless)
       .help(I18n.t("open_settings"))
     }
-    .padding(.horizontal, 16)
-    .padding(.vertical, 10)
   }
 
   @ViewBuilder
@@ -139,6 +199,56 @@ private struct HeaderView: View {
           .monospacedDigit()
       }
     }
+  }
+}
+
+// MARK: - Batch quality
+
+private struct BatchQualityEditor: View {
+  @Environment(AppStore.self) private var store
+  @Environment(\.dismiss) private var dismiss
+  @State private var qualityText: String
+  @FocusState private var focused: Bool
+
+  init(initialQuality: UInt8) {
+    _qualityText = State(initialValue: String(initialQuality))
+  }
+
+  private var quality: UInt8? {
+    guard let value = UInt8(qualityText.trimmingCharacters(in: .whitespacesAndNewlines)),
+      value <= 100 else { return nil }
+    return value
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      Text(I18n.t("conversion_quality")).font(.headline)
+      HStack {
+        TextField("0–100", text: $qualityText)
+          .textFieldStyle(.roundedBorder)
+          .accessibilityLabel(I18n.t("conversion_quality"))
+          .focused($focused)
+          .onSubmit { apply() }
+        Text("%")
+      }
+      HStack {
+        Spacer()
+        Button(I18n.t("cancel")) { dismiss() }
+          .keyboardShortcut(.cancelAction)
+        Button(I18n.t("apply_now")) { apply() }
+          .keyboardShortcut(.defaultAction)
+          .disabled(quality == nil)
+      }
+    }
+    .padding(16)
+    .frame(width: 280)
+    .onAppear { focused = true }
+  }
+
+  private func apply() {
+    guard let quality else { return }
+    store.applyQualityToAllTasks(quality)
+    dismiss()
   }
 }
 

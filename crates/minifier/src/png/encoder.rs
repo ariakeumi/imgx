@@ -215,18 +215,17 @@ impl ImageEncoder for PNGEncoder {
 
     drop(writer);
 
-    log::debug!("PNG encoded, start oxipng...");
-
     if options.fastest == Some(true) {
       return Ok(png_writer);
     }
 
-    let result = oxipng::optimize_from_memory(
-      &png_writer,
-      &oxipng::Options::from_preset(6), // TODO MAX
-    )?;
+    log::debug!("PNG encoded, start oxipng...");
 
-    Ok(result)
+    // Use fast filter evaluation before the final compression pass.
+    Ok(oxipng::optimize_from_memory(
+      &png_writer,
+      &oxipng::Options::default(),
+    )?)
   }
 }
 
